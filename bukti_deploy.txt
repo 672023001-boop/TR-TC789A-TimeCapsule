@@ -1,0 +1,114 @@
+================================================================================
+ BUKTI DEPLOY & TRANSAKSI — TUGAS RANCANG TC789A (TEKNOLOGI BLOCKCHAIN)
+ Aplikasi: Kapsul Waktu Digital (TimeCapsule)
+================================================================================
+
+Tim         : Muhammad Rafif (672023001) & Isna Dian Pratiwi (672023124)
+Mata Kuliah : Teknologi Blockchain (TC789A) — Semester Genap 2026/2027
+Dosen       : Teguh Indra Bayu, Ph.D.
+
+--------------------------------------------------------------------------------
+1. KONFIGURASI JARINGAN
+--------------------------------------------------------------------------------
+Node lokal utama   : Anvil (Foundry)
+RPC URL             : http://127.0.0.1:8545
+Chain ID             : 31337
+Akun pengirim (EOA) : 0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266  (Akun #0 Anvil)
+
+(Opsional — konsep Chapter 12)
+Node privat          : Geth v1.13.15-stable (Clique PoA)
+RPC URL               : http://127.0.0.1:8546
+Network ID             : 786
+Alamat signer          : 0xC1E9479D88AF7048a8EAB771CC7716EFDB2077f5
+
+--------------------------------------------------------------------------------
+2. SMART CONTRACT: SimpleStorage.sol (Fondasi)
+--------------------------------------------------------------------------------
+Alamat kontrak (Deployed to) : 0x5FbDB2315678afecb367f032d93F642f64180aa3
+Transaction hash (deploy)     : 0x5aaa8375473faab68987b28832c48687396ed9ab0ff7d14c6d9f3c69bf618b9f
+
+Transaksi WRITE — store(42)
+  Fungsi dipanggil   : store(uint256)
+  Argumen             : 42
+  Transaction hash    : 0x5ab39d91f89f66d97cf37c4a65ddb043de7d9be1eea8e0a04b0070a83cf61c30
+  Status               : 1 (success)
+  Gas terpakai         : 45289
+
+Transaksi READ — retrieve()
+  Nilai sebelum store(42) : 0
+  Nilai sesudah store(42) : 42
+  (Bukti perubahan state kontrak)
+
+--------------------------------------------------------------------------------
+3. SMART CONTRACT: TimeCapsule.sol (Aplikasi Utama)
+--------------------------------------------------------------------------------
+Alamat kontrak (Deployed to) : 0x9fE46736679d2D9a65F0992F2272dE9f3c7fa6e0
+Transaction hash (deploy)     : 0xe8fb1dba5d35af2e33f67f2efb9c92e231873633377e39a987b0b34017b416c4
+
+Transaksi READ awal — capsuleCount()
+  Output              : 0  (kontrak baru, belum ada kapsul)
+
+--------------------------------------------------------------------------------
+4. PENGUJIAN MEKANISME TIME-LOCK
+--------------------------------------------------------------------------------
+Capsule ID                    : 0
+UNLOCK_TIME (unix timestamp)  : 1784630900
+Pesan yang disegel             : "Resolusi 2027: belajar Solidity setiap hari"
+
+Transaksi WRITE #1 — sealMessage(string, uint256)
+  Transaction hash    : 0x29ff3ecef0e80eba7fa78d21ecfa179d13577e39975884474a57a785f5301d54
+  Status               : 1 (success)
+  Gas terpakai         : 161856
+  Event terpancar      : CapsuleSealed(0, <alamat_pengirim>, UNLOCK_TIME)
+
+Query READ sebelum unlock — readMessage(uint256) [call]
+  Hasil                : REVERT — "Capsule is still locked"
+  (Bukti time-lock berfungsi dengan benar)
+
+Percepatan waktu blok Anvil
+  Perintah             : cast rpc evm_increaseTime 61
+                          cast rpc evm_mine
+  Tujuan               : memajukan block.timestamp melewati UNLOCK_TIME
+
+Transaksi WRITE #2 — readMessage(uint256) [sebagai transaksi]
+  Transaction hash    : 0x6ef6927d6d63d54c1bab87c026d6814d21b5fab701c0fc11e8e027711bb72e87
+  Status               : 1 (success)
+  Gas terpakai         : 57289
+  Event terpancar      : CapsuleOpened(0, <alamat_pemanggil>)
+
+Query READ setelah unlock — readMessage(uint256) [call]
+  Hasil                : "Resolusi 2027: belajar Solidity setiap hari"
+  (Pesan berhasil dibaca, tanpa mengonsumsi gas)
+
+Nomor blok
+  Sebelum transaksi write : 4
+  Sesudah transaksi write : 6
+  (Bukti transaksi terinklusi dalam blok baru)
+
+--------------------------------------------------------------------------------
+5. INTEGRASI APLIKASI CLI (Node.js + ethers.js)
+--------------------------------------------------------------------------------
+Perintah seal:
+  node app/app.js seal "Pesan rahasia untuk diri sendiri" 120
+  Output tx hash       : 0x192bcfe9e031dde857427368a1dad4a7fed4c1514e16973826ab93bc2ef64eed
+  Capsule ID baru      : 1
+
+Perintah read:
+  node app/app.js read 1
+  Output pesan          : Pesan rahasia untuk diri sendiri
+
+--------------------------------------------------------------------------------
+6. RINGKASAN KRITERIA PENERIMAAN (ACCEPTANCE CRITERIA)
+--------------------------------------------------------------------------------
+[v] Smart contract Solidity dengan >= 1 fungsi write, 1 fungsi read, 1 event
+      -> sealMessage() [write], getCapsuleStatus() [read/view],
+         CapsuleSealed & CapsuleOpened [event]
+[v] Smart contract berhasil di-deploy ke node lokal Anvil (alamat & tx hash tercatat)
+[v] Antarmuka aplikasi (CLI Node.js/ethers.js) memanggil smart contract
+[v] Minimal 2 transaksi write & 1 query read terdokumentasi
+      -> Write #1: sealMessage (tx hash tercatat)
+         Write #2: readMessage saat unlock (tx hash tercatat)
+         Read    : capsuleCount(), readMessage() [call]
+[v] Dokumentasi alamat akun, tx hash, alamat kontrak, gas terpakai, perubahan state
+
+================================================================================
